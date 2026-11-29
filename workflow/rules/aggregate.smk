@@ -31,15 +31,45 @@ rule export_standard:
         "mkdir -p {params.stddir} && python {params.script} {params.outdir} "
         "{input.samples} {input.locus_map} {input.ervmap_map} {params.stddir} 2> {log}"
 
-rule aggregate_expression:
+SHARD_DIR = f"{OUTDIR}/aggregate/shards"
+LONG_PARTS = [f"{SHARD_DIR}/{c}.long.tsv.gz" for c in COHORTS]
+QC_PARTS = [f"{SHARD_DIR}/{c}.qc.tsv" for c in COHORTS]
+EVID_PARTS = [f"{SHARD_DIR}/{c}.evid.tsv.gz" for c in COHORTS]
+
+# One shard per cohort. Aggregation used to read every sample and write the
+# final tables at the very end, so a kill at hour N lost all of it (happened
+# twice on this cohort). Shards are independent and restartable; the merge is
+# cheap and streams the shards instead of holding them in memory.
+rule aggregate_shard:
     input:
         samples = SAMPLES_FILE,
         locus_map = f"{OUTDIR}/annotation/te_locus_map.tsv",
         ervmap_map = f"{OUTDIR}/annotation/ervmap_provirus_map.tsv",
-        # Per-sample outputs of the rerun tools. Listing them here is what makes
-        # `snakemake all` actually execute the quantification rules; aggregation
-        # itself only reads whatever is on disk.
-        tool_outputs = all_tool_outputs(),
+        tool_outputs = lambda wc: tool_outputs_for(wc.cohort),
+    output:
+        long = f"{SHARD_DIR}/{{cohort}}.long.tsv.gz",
+        qc = f"{SHARD_DIR}/{{cohort}}.qc.tsv",
+        evid = f"{SHARD_DIR}/{{cohort}}.evid.tsv.gz",
+    wildcard_constraints:
+        cohort = "[^/]+",
+    params:
+        outdir = OUTDIR,
+        min_count = config["filter"]["min_count"],
+        shard_dir = SHARD_DIR,
+        script = "workflow/scripts/aggregate_expression.py",
+    log:
+        f"{SHARD_DIR}/{{cohort}}.log",
+    shell:
+        "python {params.script} shard {params.outdir} {input.samples} "
+        "{input.locus_map} {input.ervmap_map} {params.min_count} "
+        "{wildcards.cohort} {params.shard_dir} 2> {log}"
+
+rule aggregate_expression:
+    input:
+        samples = SAMPLES_FILE,
+        long = LONG_PARTS,
+        qc = QC_PARTS,
+        evid = EVID_PARTS,
     output:
         long = f"{OUTDIR}/aggregate/erv_expression_long.tsv.gz",
         evid = f"{OUTDIR}/aggregate/erv_subfamily_evidence.tsv.gz",
@@ -47,9 +77,10 @@ rule aggregate_expression:
     params:
         outdir = OUTDIR,
         min_count = config["filter"]["min_count"],
+        shard_dir = SHARD_DIR,
         script = "workflow/scripts/aggregate_expression.py",
     log:
         f"{OUTDIR}/aggregate/aggregate.log",
     shell:
-        "python {params.script} {params.outdir} {input.samples} "
-        "{input.locus_map} {input.ervmap_map} {params.min_count} 2> {log}"
+        "python {params.script} merge {params.outdir} {input.samples} "
+        "{params.min_count} {params.shard_dir} 2> {log}"

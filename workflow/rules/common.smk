@@ -232,26 +232,33 @@ def gene_count_outputs():
             f"{s['sample']}_featureCounts.txt" for s in SAMPLES]
 
 
-def all_tool_outputs():
-    """Per-sample outputs of the three rerun tools, used to wire the aggregate step.
-
-    Only the tools that are rerun here are listed. ERVmap is imported from
-    existing results and is therefore not a dependency of `all`.
-    """
+def tool_outputs_for(cohort):
+    """Per-sample outputs of one cohort (input of one aggregation shard)."""
     out = []
     for s in SAMPLES:
-        c, smp = s["cohort"], s["sample"]
+        if s["cohort"] != cohort:
+            continue
+        smp = s["sample"]
         if config["tools"]["tetranscripts"]["run"]:
-            out.append(f"{OUTDIR}/tetranscripts/{c}/{smp}/{smp}.cntTable")
+            out.append(f"{OUTDIR}/tetranscripts/{cohort}/{smp}/{smp}.cntTable")
         if config["tools"]["telescope"]["run"]:
-            out.append(f"{OUTDIR}/telescope/{c}/{smp}/{smp}.report.tsv")
+            out.append(f"{OUTDIR}/telescope/{cohort}/{smp}/{smp}.report.tsv")
         if config["tools"]["squire"]["run"]:
-            out.append(f"{OUTDIR}/squire/{c}/{smp}/{smp}_subFcounts.txt")
+            out.append(f"{OUTDIR}/squire/{cohort}/{smp}/{smp}_subFcounts.txt")
         # ERVmap is imported, not rerun, but its normalised table must exist
         # before aggregation, otherwise the ERVmap column silently stays empty.
-        # tools.ervmap.run=false means "do not re-quantify ERVmap"; importing the
-        # existing raw results is still required.
-        raw = f"{OUTDIR}/ervmap_raw/{c}/{smp}ERVresults.txt"
+        raw = f"{OUTDIR}/ervmap_raw/{cohort}/{smp}ERVresults.txt"
         if os.path.exists(raw):
-            out.append(f"{OUTDIR}/ervmap/{c}/{smp}/{smp}.locus.tsv")
+            out.append(f"{OUTDIR}/ervmap/{cohort}/{smp}/{smp}.locus.tsv")
+    return out
+
+
+COHORTS = sorted({s["cohort"] for s in SAMPLES})
+
+
+def all_tool_outputs():
+    """Per-sample outputs of the three rerun tools, used to wire the aggregate step."""
+    out = []
+    for cohort in COHORTS:
+        out.extend(tool_outputs_for(cohort))
     return out
