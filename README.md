@@ -38,6 +38,15 @@ Exact versions and the reference layout are in [docs/installation.md](docs/insta
 ```bash
 cp config/config.minimal.yaml config/config.yaml   # set refdir and outdir
 cp config/samples.example.tsv config/samples.tsv   # cohort, sample, bam per line
+./run.sh                                           # preflight + run (recommended)
+```
+
+`run.sh` runs the preflight checks (references present, every BAM read to its
+BGZF EOF, temp roots writable), clears a stale lock, and then runs with
+`--keep-going --rerun-incomplete`, so an interrupted run resumes instead of
+starting over. The raw commands are still available:
+
+```bash
 snakemake -n -p                                    # dry-run: check the plan
 snakemake -p --cores 32 all                        # run
 ```
