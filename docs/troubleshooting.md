@@ -53,3 +53,17 @@ The same gene GTF (1.3M rows) took about 7.5 minutes to build the gene index; th
    whose "distribute multi-mapping proportionally" semantics match TEtranscripts; it runs in minutes. This repository does not include it yet, to avoid introducing an unverified dependency.
 
 **Note**: whichever backend is used, summing locus level back to subfamily will differ from the existing subfamily-level results by a few percent; this is the inevitable consequence of finer granularity.
+
+## 7. SQuIRE Count dies with `ZeroDivisionError: division by zero`
+
+**Cause**: stock `Count.py` separates unique from multi-mapping reads by comparing two temp files:
+
+```
+awk 'FNR==NR{a[$4]++;next}!a[$4]{print $0}' dupe first
+```
+
+When `dupe` is empty -- every read mapped uniquely (NH:i:1, MAPQ 255), or no read pair falls within 500 bp -- awk sees a single input stream, so `FNR==NR` is true for every line of `first` and all of them are skipped. The unique bed is empty and `uniquecount()` divides by zero. This is data-dependent, not sample-corrupt: the same BAM is fine for TEcount and Telescope.
+
+**Fix (on by default)**: `workflow/scripts/patch_squire.py` copies the package out of the image, replaces `FNR==NR` with `FILENAME==ARGV[1]` (identical when the first file is non-empty, correct when it is empty) and puts it on `PYTHONPATH`. The patched tree is built once into `{outdir}/_squire_patched`. Set `tools.squire.patch_upstream: false` to run the image unchanged.
+
+Regression check: `./tests/test_squire_patch.sh`.
