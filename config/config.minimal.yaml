@@ -36,6 +36,10 @@ paths:
 tools:
   tetranscripts: { run: true }
   telescope:     { run: true, ncpu: 1 }
+  # patch_upstream (default true) fixes a stock SQuIRE Count.py bug: samples
+  # whose reads are all uniquely mapped crash with ZeroDivisionError. The
+  # patch is built once into {outdir}/_squire_patched; set false to run the
+  # container image unchanged.
   squire:        { run: true }
   ervmap:        { run: false }      # the BED is the method itself; import instead
   gene_counts:   { run: true, threads: 4 }

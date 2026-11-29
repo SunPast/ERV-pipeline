@@ -56,20 +56,29 @@ rule squire_count:
         bam_root = P["bam_root"],
         extra_bind = bind_args(),
         ann_dir = f"{OUTDIR}/annotation",
-        # Optional patched SQuIRE package (see docs/troubleshooting.md). The
-        # stock Count.py uses `awk 'FNR==NR'` to compare two temp files; when
-        # the first one is empty (a sample with no multi-mapping reads, or no
-        # intra-500 bp pair), awk treats the second file as the first and drops
-        # every line, which ends in ZeroDivisionError in uniquecount().
-        # Points at a directory that contains a `squire/` package with
-        # `FNR==NR` replaced by `FILENAME==ARGV[1]`.
-        patch_env = (f"--bind {P['squire_count_patch']}:{P['squire_count_patch']}:ro "
-                     f"--env PYTHONPATH={P['squire_count_patch']}"
-                     if P.get("squire_count_patch") else ""),
+        # Stock Count.py compares two temp files with `awk 'FNR==NR'`. When the
+        # first one is empty (every read uniquely mapped, or no pair within
+        # 500 bp) awk treats the second as the first and drops every line, so
+        # uniquecount() divides by zero. Patch a private copy of the package on
+        # first use and put it on PYTHONPATH; set tools.squire.patch_upstream:
+        # false to run the image unchanged.
+        patch_upstream = config["tools"]["squire"].get("patch_upstream", True),
+        patch_dir = P.get("squire_count_patch") or f"{OUTDIR}/_squire_patched",
+        patch_script = f"{workflow.basedir}/scripts/patch_squire.py",
     shell:
         """
         tmp={params.tmp}.$$ && mkdir -p {params.outdir} "$tmp" && \
         export TMPDIR="$tmp" && \
+        PATCH_ENV="" && \
+        if [ "{params.patch_upstream}" = "True" ]; then \
+            if [ ! -s "{params.patch_dir}/squire/Count.py" ]; then \
+                python3 {params.patch_script} \
+                    --apptainer {params.apptainer} \
+                    --sif {params.sif} \
+                    --dest {params.patch_dir}; \
+            fi; \
+            PATCH_ENV="--bind {params.patch_dir}:{params.patch_dir}:ro --env PYTHONPATH={params.patch_dir}"; \
+        fi && \
         ln -sfn {input.bam} {params.outdir}/{wildcards.sample}.bam && \
         {params.apptainer} exec \
             --bind {params.bam_root}:{params.bam_root}:ro \
@@ -78,7 +87,7 @@ rule squire_count:
             --bind {params.ann_dir}:{params.ann_dir}:ro \
             --bind {params.outdir}:{params.outdir} \
             --bind "$tmp":"$tmp" \
-            {params.patch_env} \
+            $PATCH_ENV \
             {params.sif} squire Count \
             --map_folder {params.outdir} \
             --clean_folder {params.clean} \
