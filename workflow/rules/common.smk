@@ -158,6 +158,11 @@ def bind_args():
 # -----------------------------------------------------------------------------
 TMP_ROOTS = config.get("tmp_roots", [])
 TMP_GB = config.get("resources", {}).get("tmp_gb_per_job", 6)
+# Temp size tracks the BAM size. 3.5x is the measured worst case (collate and
+# the TEcount sort alive together); lower it only after watching your own peak,
+# because under-reserving /dev/shm makes intermediate files disappear mid-run.
+TMP_MULT = float(config.get("resources", {}).get("tmp_bam_multiplier", 3.5))
+TMP_MIN = int(config.get("resources", {}).get("tmp_gb_min", 6))
 
 
 def tmp_root_index(sample):
@@ -202,7 +207,7 @@ def sample_tmp_gb(sample):
     if sample not in _BAM_GB:
         bam = next((s["bam"] for s in SAMPLES if s["sample"] == sample), None)
         gb = os.path.getsize(bam) / 2**30 if bam and os.path.exists(bam) else 2.0
-        _BAM_GB[sample] = max(6, int(math.ceil(3.5 * gb)))
+        _BAM_GB[sample] = max(TMP_MIN, int(math.ceil(TMP_MULT * gb)))
     return _BAM_GB[sample]
 
 

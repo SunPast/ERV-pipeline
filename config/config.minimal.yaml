@@ -54,3 +54,9 @@ tmp_roots: []
 
 resources:
   tmp_gb_per_job: 6
+  # Per-job scratch reservation = tmp_bam_multiplier x BAM size, never below
+  # tmp_gb_min. 3.5 is the measured worst case; lowering it lets more large
+  # samples run at once but risks filling /dev/shm (intermediate files then
+  # disappear mid-run). Watch `df -h /dev/shm` before changing it.
+  tmp_bam_multiplier: 3.5
+  tmp_gb_min: 6
