@@ -27,6 +27,11 @@ paths:
   # Example:
   #   genome_fa: /data/ref/my_genome.fa
   #
+  # Aggregation shards are written concurrently; put them on a second disk (or
+  # /dev/shm) when outdir is a single HDD, otherwise the writers starve each
+  # other. Default: {outdir}/aggregate/shards
+  #   aggregate_shard_dir: /data4/erv_shards
+  #
   # Tool binaries are looked up on PATH unless given here.
   # Container images: a .sif path works on any host; a sandbox directory works
   # on hosts without squashfuse (see docs/deployment.md).

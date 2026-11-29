@@ -31,7 +31,10 @@ rule export_standard:
         "mkdir -p {params.stddir} && python {params.script} {params.outdir} "
         "{input.samples} {input.locus_map} {input.ervmap_map} {params.stddir} 2> {log}"
 
-SHARD_DIR = f"{OUTDIR}/aggregate/shards"
+# Shards default next to the final tables. On a host where outdir is a single
+# HDD, point `paths.aggregate_shard_dir` at another disk (or /dev/shm): shards
+# run concurrently and 30 writers on one spinning disk collapse to ~6% CPU each.
+SHARD_DIR = P.get("aggregate_shard_dir") or f"{OUTDIR}/aggregate/shards"
 LONG_PARTS = [f"{SHARD_DIR}/{c}.long.tsv.gz" for c in COHORTS]
 QC_PARTS = [f"{SHARD_DIR}/{c}.qc.tsv" for c in COHORTS]
 EVID_PARTS = [f"{SHARD_DIR}/{c}.evid.tsv.gz" for c in COHORTS]
