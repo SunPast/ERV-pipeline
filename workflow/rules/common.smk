@@ -107,6 +107,45 @@ def run_env():
 def apptainer():
     return f"{P['apptainer_bin']}/apptainer"
 
+
+# -----------------------------------------------------------------------------
+# Container binds
+#
+# BAMs of a real cohort run live in several trees (/data/data2/..., an external
+# /data3/dingjia/repaired/..., a re-sorted copy under the run directory, ...).
+# A hard-coded bind_paths list silently hides any tree it does not mention, and
+# the failure appears inside the container as `samtools: No such file` after the
+# job has already started. Derive the missing binds from the sample sheet.
+# -----------------------------------------------------------------------------
+def _prune_nested(paths):
+    out = []
+    for p in sorted({x.rstrip("/") for x in paths if x}):
+        if any(p == q or p.startswith(q + "/") for q in out):
+            continue
+        out.append(p)
+    return out
+
+
+def bam_bind_dirs(depth=3):
+    """BAM trees not covered by paths.bind_paths (first `depth` components)."""
+    configured = [x.rstrip("/") for x in P.get("bind_paths", [])]
+    dirs = []
+    for s in SAMPLES:
+        bam = s.get("bam") or ""
+        if not bam:
+            continue
+        parts = os.path.dirname(bam).strip("/").split("/")
+        dirs.append("/" + "/".join(parts[:depth]))
+    missing = [d for d in dirs
+               if not any(d == c or d.startswith(c + "/") for c in configured)]
+    return _prune_nested(missing)
+
+
+def bind_args():
+    """`--bind ...:ro` for the configured roots plus the derived BAM trees."""
+    all_dirs = list(P.get("bind_paths", [])) + bam_bind_dirs()
+    return " ".join(f"--bind {d}:{d}:ro" for d in _prune_nested(all_dirs))
+
 # -----------------------------------------------------------------------------
 # Temporary-file placement
 #

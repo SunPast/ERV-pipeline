@@ -54,8 +54,18 @@ rule squire_count:
         apptainer = apptainer(),
         sif = P["squire_sif"],
         bam_root = P["bam_root"],
-        extra_bind = " ".join(f"--bind {d}:{d}:ro" for d in P.get("bind_paths", [])),
+        extra_bind = bind_args(),
         ann_dir = f"{OUTDIR}/annotation",
+        # Optional patched SQuIRE package (see docs/troubleshooting.md). The
+        # stock Count.py uses `awk 'FNR==NR'` to compare two temp files; when
+        # the first one is empty (a sample with no multi-mapping reads, or no
+        # intra-500 bp pair), awk treats the second file as the first and drops
+        # every line, which ends in ZeroDivisionError in uniquecount().
+        # Points at a directory that contains a `squire/` package with
+        # `FNR==NR` replaced by `FILENAME==ARGV[1]`.
+        patch_env = (f"--bind {P['squire_count_patch']}:{P['squire_count_patch']}:ro "
+                     f"--env PYTHONPATH={P['squire_count_patch']}"
+                     if P.get("squire_count_patch") else ""),
     shell:
         """
         tmp={params.tmp}.$$ && mkdir -p {params.outdir} "$tmp" && \
@@ -68,6 +78,7 @@ rule squire_count:
             --bind {params.ann_dir}:{params.ann_dir}:ro \
             --bind {params.outdir}:{params.outdir} \
             --bind "$tmp":"$tmp" \
+            {params.patch_env} \
             {params.sif} squire Count \
             --map_folder {params.outdir} \
             --clean_folder {params.clean} \

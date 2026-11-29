@@ -25,7 +25,7 @@ rule tetranscripts_locus:
         outdir = lambda wc: sdir("tetranscripts", wc.cohort, wc.sample),
         tmp = tmp_dir,
         bam_root = P["bam_root"],
-        extra_bind = " ".join(f"--bind {d}:{d}:ro" for d in P.get("bind_paths", [])),
+        extra_bind = bind_args(),
         ann_dir = f"{OUTDIR}/annotation",
         ref_dir = os.path.dirname(P["gene_gtf"]),
         apptainer = apptainer(),
