@@ -66,6 +66,7 @@ paths = {
     "tt_subf": f"{stddir}/tetranscripts_subf_standard.csv",
     "tt_locus": f"{stddir}/tetranscripts_locus_standard.csv",
     "tel_locus": f"{stddir}/telescope_locus_standard.csv",
+    "tel_subf": f"{stddir}/telescope_subf_standard.csv",
     "sq_te": f"{stddir}/squire_te_standard.csv",
     "sq_subf": f"{stddir}/squire_subf_standard.csv",
 }
@@ -76,6 +77,7 @@ w["ervmap"].writerow(["cohort", "sample", "chr", "start", "end", "ervmap_id", "s
 w["tt_subf"].writerow(["cohort", "sample", "subfamily", "family", "count"])
 w["tt_locus"].writerow(["cohort", "sample", "locus", "subfamily", "family", "chr", "start", "end", "strand", "count", "milli_div"])
 w["tel_locus"].writerow(["cohort", "sample", "locus", "subfamily", "family", "chr", "start", "end", "strand", "count", "milli_div"])
+w["tel_subf"].writerow(["cohort", "sample", "subfamily", "family", "count"])
 w["sq_te"].writerow(["cohort", "sample", "subfamily", "family", "count", "TE_chr", "TE_start", "TE_stop", "milliDiv", "TE_strand"])
 w["sq_subf"].writerow(["cohort", "sample", "subfamily", "family", "count"])
 
@@ -118,8 +120,9 @@ for s in samples:
         for (sf, fam), v in subf.items():
             w["tt_subf"].writerow([cohort, sample, sf, fam, v])
 
-    # ---- Telescope ----
+    # ---- Telescope (locus + subfamily) ----
     tel = f"{outdir}/telescope/{cohort}/{sample}/{sample}.report.tsv"
+    subf = {}
     if os.path.exists(tel):
         with open(tel) as f:
             for line in f:
@@ -137,6 +140,12 @@ for s in samples:
                 sf, fam, chrom, start, end, strand, md = meta[locus]
                 w["tel_locus"].writerow([cohort, sample, locus, sf, fam,
                                          chrom, start, end, strand, cnt, md])
+                # subfamily counts are sums over loci, same rule as TEtranscripts
+                key = (sf, fam)
+                subf[key] = subf.get(key, 0.0) + cnt
+
+        for (sf, fam), v in subf.items():
+            w["tel_subf"].writerow([cohort, sample, sf, fam, v])
 
     # ---- SQuIRE locus ----
     sq = f"{outdir}/squire/{cohort}/{sample}/{sample}_TEcounts.txt"
