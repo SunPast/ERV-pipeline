@@ -141,10 +141,42 @@ def bam_bind_dirs(depth=3):
     return _prune_nested(missing)
 
 
+def output_bind_dirs():
+    """Real trees behind symlinked cohort directories, which need a rw bind.
+
+    After the raw release migration every `<OUTDIR>/<tool>/<cohort>` is a symlink
+    into the release tree. A read-only bind of OUTDIR exposes the link itself but
+    not its target inside the container, so the output directory looks missing
+    and TEcount/SQuIRE die at their final `os.chdir(outdir)` after hours of work.
+    """
+    targets = []
+    for tool in ("telescope", "tetranscripts", "squire", "ervmap", "gene_counts"):
+        d = f"{OUTDIR}/{tool}"
+        if not os.path.isdir(d):
+            continue
+        for name in os.listdir(d):
+            p = os.path.join(d, name)
+            if os.path.islink(p):
+                targets.append(os.path.dirname(os.path.realpath(p)))
+    if not targets:
+        return []
+    common = os.path.commonpath(targets)
+    return _prune_nested(targets) if common in ("", "/") else [common]
+
+
 def bind_args():
-    """`--bind ...:ro` for the configured roots plus the derived BAM trees."""
+    """`--bind ...:ro` for the configured roots plus the derived BAM trees.
+
+    The release tree that symlinked cohort directories point at is bound
+    read-write; it is where the tools actually write their outputs.
+    """
     all_dirs = list(P.get("bind_paths", [])) + bam_bind_dirs()
-    return " ".join(f"--bind {d}:{d}:ro" for d in _prune_nested(all_dirs))
+    rw_dirs = output_bind_dirs()
+    ro_dirs = [d for d in _prune_nested(all_dirs)
+               if not any(d == r or d.startswith(r + "/") for r in rw_dirs)]
+    parts = [f"--bind {d}:{d}:ro" for d in ro_dirs]
+    parts += [f"--bind {d}:{d}" for d in rw_dirs]
+    return " ".join(parts)
 
 # -----------------------------------------------------------------------------
 # Temporary-file placement
