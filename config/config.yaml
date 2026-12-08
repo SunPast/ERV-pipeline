@@ -1,13 +1,14 @@
 # =============================================================================
 # ERV-pipeline main configuration
-# Every path below exists on this host (verified). Only this block should need
-# editing when moving to another machine.
+# Paths are explicit.  Inputs/references may point into the immutable ERV-data
+# release tree; verify that tree is populated before launch.  Writable run
+# products stay on /data3 unless outdir is overridden.
 # =============================================================================
 
 genome: hg38
 annotation_release: GENCODE_v34
 
-samples: config/samples.tsv
+samples: config/samples_32.tsv
 
 paths:
   # ---- reference ----
@@ -22,14 +23,14 @@ paths:
   # project's BAM headers; chrM is dropped because it carries no ERV.
   te_gtf_official: /data/home/dingjia/ERV-data/annotation/TEtranscripts_hg38_rmsk_TE.gtf.gz
   # ERV subset derived from it (550 subfamilies, 693,078 loci, no merging)
-  te_gtf_locus:    /data/home/dingjia/ERV-data/annotation/telescope_hg38_full550.gtf
+  te_gtf_locus:    /data/home/dingjia/ERV-data/annotation/te_locus.gtf
   te_exon_gtf:     /data/home/dingjia/ERV-data/annotation/te_locus.exon.gtf
-  subfamily_dict:  /data/home/dingjia/ERV-data/rerun_out/dictionary/subfamily_dictionary.csv
+  subfamily_dict:  /data/home/dingjia/ERV-data/annotation/subfamily_dictionary.csv
   annotation_dir:  /data/home/dingjia/ERV-data/annotation
 
   # ---- tool-specific resources ----
   ervmap_bed:      /data/home/dingjia/ERV-data/annotation/ERVmap.bed        # official 3,220 proviruses
-  ervmap_catalog:  /data/home/dingjia/ERV-data/rerun_out/supplement_subfamily_locus/final/locus_catalog.csv
+  ervmap_catalog:  /data/home/dingjia/ERV-data/annotation/locus_catalog.csv
   provirus_gtf:    /data3/dingjia/erv_selfhost/telescope_full/annotation/telescope_full_plus23.gtf
   squire_ref:      /data/data2/reference/hg38_squire2                       # squire Build output (STAR index + rmsk)
   squire_clean:    /data/data2/reference/hg38_squire2/squire_clean          # native merged annotation (reference only)
@@ -66,9 +67,9 @@ paths:
   bind_paths:      ["/data"]
   fastq_root:      /data/data2/IO_RNA           # only needed when squire Map is enabled
 
-# Outputs go to node3 local disk, never to the master NFS mount.
-# Archive/migration step: rsync the finished products back to
-# /data/home/dingjia/ERV-data/rerun_out_new/ once the run is reviewed.
+# Writable run products stay on /data3.  The self-contained ERV-data tree is
+# reserved for immutable release inputs/references and must not be used as a
+# runtime output root.  Override at launch with --config outdir=/path/to/results.
 outdir: /data3/dingjia/erv_rerun_out/pipeline_results
 
 # -----------------------------------------------------------------------------
@@ -170,7 +171,7 @@ filter:
   min_norm_count: 0
 
 normalization:
-  erv: deseq2_poscounts           # reuse existing size factors
+  erv: median_ratio_all_positive  # gene-derived size factors; see compute_gene_factors.py
   tpm_decimals: 4
 
 # -----------------------------------------------------------------------------

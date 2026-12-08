@@ -32,6 +32,22 @@ featureCounts -T 4 -p -t exon -g gene_id \
 | `gene_counts/<cohort>/<sample>/<sample>_featureCounts.txt` | raw featureCounts output |
 | `gene_expression/matrices/<cohort>.counts.tsv.gz` | wide matrix, genes as rows (ENSG with version), samples of that cohort as columns |
 | `gene_expression/gene_expression_standard.csv.gz` | loader table: `cohort,sample,gene_id,gene_symbol,length,count`, `count > 0` rows only |
+| `gene_expression/sample_gene_factor.tsv` | per-cohort gene size factors and estimator name |
+
+## Gene size factors
+
+`workflow/scripts/compute_gene_factors.py` estimates one factor per sample within
+each cohort.  The median-ratio path uses only genes with a positive count in
+every sample of that cohort: it computes each retained gene's geometric mean,
+then takes the median of each sample's count / geometric-mean ratios in log
+space and exponentiates back.  The output method is
+`median_ratio_all_positive`.  This is a DESeq2-style poscounts estimator
+implemented in Python; it is not a call to DESeq2 and is not claimed to be
+byte-for-byte equivalent to DESeq2.  If fewer than 100 all-positive genes are
+available, the method is `library_size` instead.
+
+The normalized value is `count / gene_size_factor`.  ERV-derived size factors
+are deliberately not reused for gene counts.
 
 ## No expression filter
 

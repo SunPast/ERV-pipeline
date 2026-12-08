@@ -98,7 +98,7 @@ Acceptance:
 ## 7. Phase 6 - database load
 
 - Load raw counts only. FPKM columns are not used anywhere.
-- Normalisation: DESeq2 size factors computed on **genes only**; chrM reads excluded.
+- Normalisation: per-cohort gene size factors from the Python median-of-ratios estimator over all-positive genes (DESeq2-style, not an exact DESeq2 call); chrM reads excluded.
 - `filter.min_count = 2` applies at subfamily level.
 
 ## 8. Resource summary at 160 cores

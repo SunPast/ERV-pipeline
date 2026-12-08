@@ -8,6 +8,7 @@ __pycache__/
 results/
 tests/*
 !tests/test_squire_patch.sh
+!tests/test_legacy_count_filter.py
 .work/
 
 # Machine-specific sample manifest (use config/samples.example.tsv as template)

@@ -2,48 +2,70 @@
 
 This document answers a recurring question: **do the annotations of the four tools actually need to be unified?**
 
+## 0. Provenance and version (2026-11 audit)
+
+The current rerun does **not** use the TEtranscripts GTF directly for coordinates.
+Coordinates and `milliDiv` come from the UCSC hg38 rmsk table:
+
+| Item | Value |
+|---|---|
+| rmsk table | `/data/data2/reference/hg38_squire2/hg38_rmsk.txt`, 5,683,690 rows, downloaded 2025-04-08 |
+| Underlying library | UCSC hg38 rmsk = RepeatMasker open-4.0.5 + Repeat Library **20140131 (Repbase)**, Dec 2013 |
+| TEtranscripts GTF | md5 `4b68afaf6f2659f567cae92b19baa244`; 4,693,511 all-TE loci / 1,180 subfamilies (Hammell lab) |
+| Our ERV subset | **693,078 loci / 550 subfamilies** (chr1-22,X,Y); `ltr` 594,425 + `internal` 98,653 |
+| ERVmap BED | md5 `9afbe6d048fff4923400f09696a840c3`; 3,220 proviruses / 146 subfamilies |
+
+Important: the **download date (2025-04) is not the library version**. UCSC hg38 rmsk is still the 2013
+RepeatMasker 4.0.5 / Repbase 20140131 run. It is therefore a *frozen 2013 Repbase-derived* annotation,
+not Dfam 3 and not HERVdb. HERVdb/Missillac (hg19) is a separate **taxonomy layer**, not the
+quantification annotation.
+
 ## 1. What the four annotations are
 
 | Tool | Annotation | Source | Form | Coverage |
 |---|---|---|---|---|
-| TEtranscripts | `hg38_rmsk_TE.gtf` | Released by the Hammell lab with TEtranscripts | rmsk fragments, `gene_id`=repName | 550 subfamilies / 720,871 fragments |
-| Telescope (old) | `telescope_full_plus23.gtf` | `mlbendall/telescope_annotation_db` → `HERV_rmsk.hg38.v2` (RepeatMasker) | provirus loci (fragments merged), 14,968 entries | 60 internal-region models |
-| SQuIRE | `hg38_all.bed` | Downloaded automatically by local `squire Build` from UCSC rmsk (2025-04) | merged TE instances | 545 subfamilies / 702,850 instances |
-| ERVmap | `ERVmap.bed` | Official repository `ref/ERVmap.bed` from Tokuyama et al. 2018 | curated provirus loci | 3,220 loci / 145 subfamilies |
+| TEtranscripts (current) | `te_locus.exon.gtf` | Derived from `telescope_hg38_full550.gtf` + the 550-subfamily dictionary | rmsk fragments, one exon per locus | 693,078 loci / 550 subfamilies |
+| Telescope (current) | `te_locus.gtf` / `telescope_hg38_full550.gtf` | Same 693,078-locus ERV universe | rmsk fragments, not merged | 693,078 loci / 550 subfamilies |
+| SQuIRE (current) | `squire_clean_full` | Built from the official all-TE TEtranscripts GTF | merged TE instances | 4,693,511 loci / 1,180 subfamilies |
+| ERVmap | `ERVmap.bed` | Tokuyama et al. 2018 | curated provirus loci | 3,220 loci / 146 subfamilies |
+| Historical (pre-2026-10) | `telescope_full_plus23.gtf` (14,968 entries / 60 models); SQuIRE native `hg38_all.bed` (545 subfamilies) | old annotations, provenance only | — | not used in the current rerun |
 
 Additional facts:
 
-- Telescope's official annotation **does not contain LTR element names**, but the locus span **does include LTRs** (prototype 100% contain 2 LTRs, oneside 100% contain 1).
+- The **historical** Telescope annotation (14,968 entries) did not contain LTR element names, although its locus spans already included LTRs (prototype 100% contain 2 LTRs, oneside 100% contain 1). The current 693,078-locus GTF carries `repName` and `region_type` on every row.
 - Column 6 (strand) of `ERVmap.bed` is **all `+`**; the real strand orientation is in `final/locus_catalog.csv` (1,625 `+` / 1,587 `-` / 8 `.`).
 - The locus overlap between SQuIRE and TEtranscripts has a per-subfamily median of **96.8%**; 545/550 are above 80%, the only outlier being MER70B (45%).
 
 ## 2. Why we do not force the inputs to be unified
 
 - **ERVmap**: the BED is the method itself. With rmsk fragments, the premise of "strict best-match + mismatch filtering" no longer holds, and the result is no longer ERVmap.
-- **SQuIRE 0.9.9.92**: only `squire Build` (auto-downloads rmsk) is available, there is no `MakeBed`, and it does not accept external GTF/BED.
-- **Telescope**: accepts any valid GTF, so it **can** use the unified reference; it is also the only tool that **must be rerun** (the old annotation had only 60 models).
+- **SQuIRE 0.9.9.92**: Count accepts a custom `--clean_folder`; the current run uses `squire_clean_full` (all-TE, 4,693,511 loci), so the ERV part uses our coordinates while non-ERV repeats remain available for multi-mapper assignment. The native `hg38_all.bed` is historical.
+- **Telescope**: accepts any valid GTF; the current run uses the unified 693,078-locus ERV GTF. The old 14,968-entry / 60-model annotation is historical.
 - **TEtranscripts**: it is itself built on the rmsk fragment system, so using it as the unified reference is the most natural choice.
 
 ## 3. Decisions
 
 | Decision | Content |
 |---|---|
-| Reference | Official TEtranscripts rmsk GTF (550 subfamilies) |
-| Derived | One locus GTF (720,871, fragment level, not merged) shared by TEtranscripts and Telescope |
-| SQuIRE | Keep native annotation, no rerun, no mapping; aligned at subfamily level, locus level not compared |
-| ERVmap | No rerun; only map "provirus locus → internal region/LTR composition" |
+| Reference | 693,078 ERV loci / 550 subfamilies on chr1-22,X,Y (UCSC hg38 rmsk, Repbase 20140131) |
+| Derived | One locus GTF + one exon GTF, both 693,078 rows, shared by TEcount and Telescope |
+| SQuIRE | `squire_clean_full` (all-TE, 4,693,511 loci); ERV part uses our 693,078 coordinates |
+| ERVmap | No rerun; 3,220 proviruses, mapped to internal/LTR composition |
 
 ## 4. Why not use "2 out of 4"
 
-The four tools cover different spaces (60 / 145 / 545 / 550); a 2/4 rule would effectively let ERVmap decide inclusion.
-Instead we use a **layered consensus**:
+Three rmsk-based tools share the same 693,078-locus universe; ERVmap covers a different space
+(3,220 proviruses / 146 subfamilies). A raw 2/4 rule would therefore be dominated by the three
+correlated rmsk tools and let annotation choice, not biology, decide inclusion.
 
-- LTR layer: TEtranscripts + SQuIRE + Telescope, 2/3
-- Internal-region layer: same as above, 2/3
-- Provirus layer: ERVmap + Telescope (old 60), 2/2, a separate layer
-- Four-tool common layer: 60 internal regions, display only, no threshold
+Current layered consensus:
 
-ERVmap's role is "external independent validation", recorded separately in the `ervmap_support` field.
+- LTR layer: TEcount + SQuIRE + Telescope, 2/3
+- Internal-region layer: same, 2/3
+- Entity layer: ERVmap (3,220) + the three rmsk tools projected onto the same entity intervals; separate layer
+- External taxonomy/confidence: HERVdb/Missillac (hg19) High-Support / Low-Support, a reference layer, not a quantification tool
+
+ERVmap remains "external independent validation"; its support is recorded separately.
 
 ## 5. Provirus composition mapping rules (ERVmap)
 
@@ -61,8 +83,8 @@ LTR expression uses the measured values from TEtranscripts / SQuIRE.
 | Bias | Value | Handling |
 |---|---|---|
 | SQuIRE vs reference locus difference | 3.2% | Comparable at subfamily level, not compared at locus level; noted in the report |
-| Old Telescope annotation only reached internal regions | 60 vs 550 | Rerun with the unified GTF |
-| ERVmap has only 145 subfamilies | 87 internal + 58 LTR | External validation only, does not participate in the consensus threshold |
+| Historical Telescope annotation only reached internal regions | 60 vs 550 | Superseded by the unified 693,078-locus GTF; kept for provenance only |
+| ERVmap has only 146 subfamilies | vs 550 in the rmsk universe | External validation only, does not participate in the consensus threshold |
 
 ## Single-version source: the UCSC rmsk table
 

@@ -7,7 +7,7 @@
 | `genome` | hg38 | Must match the BAM; do not mix with hg19 |
 | `annotation_release` | GENCODE_v34 | Must match the annotation used when aligning the BAM |
 | `filter.min_count` | 2 | Platform noise floor, consistent with the online database |
-| `normalization.erv` | deseq2_poscounts | ERV-side normalization, reuses the existing size factors |
+| `normalization.erv` | median_ratio_all_positive | Gene-derived per-cohort size factors; Python DESeq2-style median-of-ratios over all-positive genes, not an exact DESeq2 call |
 
 ## TEtranscripts
 

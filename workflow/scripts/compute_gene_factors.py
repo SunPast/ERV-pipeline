@@ -6,11 +6,19 @@ dividing by a sample-level factor, and the ERV size factors must NOT be reused
 here. The ERV factors are estimated from ERV counts; applying them to gene
 counts would import the ERV composition of each library into the gene layer.
 
-Method: DESeq2's median-of-ratios (Love et al. 2014), estimated across all
-samples of all cohorts, using genes with a nonzero count in every sample.
-If fewer than 100 such genes exist (the usual case for a multi-cohort atlas of
-thousands of libraries), the script falls back to library-size normalisation
-and records `method = library_size` so the two are never confused.
+Method: a DESeq2-style median-of-ratios estimator over all-positive genes,
+estimated **within each cohort**.  For each gene with a nonzero count in every
+sample of that cohort, the script computes its geometric mean; each sample
+factor is the median of count / geometric-mean ratios, computed in log space
+and exponentiated back.  This is a transparent Python implementation of the
+poscounts-style estimator, not a call to DESeq2, and is not claimed to reproduce
+DESeq2 exactly.  If fewer than 100 such genes exist, the script falls back to
+library-size normalisation and records `method = library_size`; the median-ratio
+path records `method = median_ratio_all_positive`.
+
+Per-cohort (not pooled) is deliberate: the factor is a within-cohort scale, so
+it cannot absorb another cohort's ERV composition. Cross-cohort comparisons are
+made on effect sizes (HR / logFC), not on absolute norm_count.
 
 Usage:
   compute_gene_factors.py OUTDIR SAMPLES_TSV
@@ -26,6 +34,7 @@ import csv
 import gzip
 import os
 import sys
+from collections import defaultdict
 
 import numpy as np
 import pandas as pd
@@ -33,55 +42,52 @@ import pandas as pd
 outdir, samples_tsv = sys.argv[1:3]
 
 samples = list(csv.DictReader(open(samples_tsv), delimiter="\t"))
-order = [(s["cohort"], s["sample"]) for s in samples]
+by_cohort = defaultdict(list)
+order = []
+for s in samples:
+    by_cohort[s["cohort"]].append(s["sample"])
+    order.append((s["cohort"], s["sample"]))
 
 mat_dir = os.path.join(outdir, "gene_expression", "matrices")
-blocks = []
-for cohort in sorted({c for c, _ in order}):
+out_path = os.path.join(outdir, "gene_expression", "sample_gene_factor.tsv")
+rows = []
+
+for cohort in sorted(by_cohort):
     path = os.path.join(mat_dir, f"{cohort}.counts.tsv.gz")
     if not os.path.exists(path):
         continue
-    # dtype must be given per data column: passing a scalar dtype also applies
-    # it to the index, which is a gene id string and would fail to parse
     with gzip.open(path, "rt") as fh:
         header = fh.readline().rstrip("\n").split("\t")
     df = pd.read_csv(path, sep="\t", index_col=0,
                      dtype={c: np.int64 for c in header[1:]})
-    blocks.append(df)
+    keep = [s for s in by_cohort[cohort] if s in df.columns]
+    if not keep:
+        continue
+    df = df[keep]
 
-if not blocks:
-    sys.exit("no matrices found")
+    total = df.sum(axis=0)
+    detected = (df > 0).sum(axis=0)
+    all_pos = df[(df > 0).all(axis=1)]
+    if all_pos.shape[0] >= 100:
+        method = "median_ratio_all_positive"
+        log_geo = np.log(all_pos).mean(axis=1)
+        ratios = np.log(all_pos).sub(log_geo, axis=0)
+        factors = np.exp(ratios.median(axis=0))
+    else:
+        method = "library_size"
+        factors = total / total.median()
 
-mat = pd.concat(blocks, axis=1)
-cols = [(c, s) for c, s in order if s in mat.columns]
-mat = mat[[s for _, s in cols]]
+    for s in keep:
+        rows.append((cohort, s, int(total[s]), int(detected[s]),
+                     f"{factors[s]:.6f}", method))
+    print(f"[factors] {cohort}: {len(keep)} samples, method={method}, "
+          f"genes positive in all: {all_pos.shape[0]}", file=sys.stderr)
 
-# Counts are read as int64. float32 would halve memory but cannot represent
-# single-gene counts above 2**24 exactly, and summing ~60k counts per sample
-# then leaves total_gene_count off by a few counts. The size factor uses logs,
-# where that rounding would not matter, but the reported total must be exact.
-total = mat.sum(axis=0)
-detected = (mat > 0).sum(axis=0)
-
-all_pos = mat[(mat > 0).all(axis=1)]
-method = "deseq2_median_of_ratios"
-if all_pos.shape[0] >= 100:
-    log_geo = np.log(all_pos).mean(axis=1)
-    ratios = np.log(all_pos).sub(log_geo, axis=0)
-    factors = np.exp(ratios.median(axis=0))
-else:
-    method = "library_size"
-    factors = total / total.median()
-
-out_path = os.path.join(outdir, "gene_expression", "sample_gene_factor.tsv")
 with open(out_path, "w", newline="") as fh:
     w = csv.writer(fh, delimiter="\t")
     w.writerow(["cohort", "sample", "total_gene_count", "n_genes_detected",
                 "gene_size_factor", "method"])
-    for (cohort, sample) in cols:
-        w.writerow([cohort, sample, int(total[sample]), int(detected[sample]),
-                    f"{factors[sample]:.6f}", method])
+    w.writerows(rows)
 
-print(f"[factors] {len(cols)} samples, method={method}, "
-      f"genes with count>0 in all samples: {all_pos.shape[0]}, -> {out_path}",
+print(f"[factors] {len(rows)} samples across {len(by_cohort)} cohorts -> {out_path}",
       file=sys.stderr)
