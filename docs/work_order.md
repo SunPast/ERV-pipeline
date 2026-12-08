@@ -1,6 +1,11 @@
 # Work order: full ERV/TE quantification rerun
 
-Status: ready to run, pending the 4,289-sample manifest.
+> **Historical / superseded.** The current canonical release is the 32-cohort,
+> 5,180-sample tree at `/data/home/dingjia/ERV-data`. The 4,289-sample manifest,
+> `/data3` run paths, and cleanup instructions below describe the older rerun
+> plan and must not be used as the source of truth for current releases.
+
+Status: historical rerun plan; retained for provenance only.
 Owner: backend. Frontend is not required for this work order.
 
 ## 0. Node and storage policy (mandatory)
