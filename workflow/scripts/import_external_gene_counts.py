@@ -65,7 +65,13 @@ def main():
                         try:
                             v = int(float(row[i] or 0))
                         except (ValueError, IndexError):
-                            continue
+                            # Dropping the cell silently used to hide a shifted
+                            # or truncated matrix; stop and say which one.
+                            cell = row[i] if i < len(row) else "<column missing>"
+                            sys.exit(
+                                f"{fname}: cannot parse count for gene {gene}, "
+                                f"sample {sample}: {cell!r}"
+                            )
                         if v > 0:
                             out.write(f"{sheet[sample]}\t{sample}\t{gene}\t{v}\t{args.source_name}\n")
                             written += 1
