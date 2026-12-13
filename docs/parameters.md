@@ -55,6 +55,18 @@ In samtools 1.18, `-n` means "number of temporary files", not "sort by name".
 | `Count --em` | auto | Consistent with historical runs |
 | `clean_folder` | `{outdir}/annotation/squire_clean` | Built by `annotation.smk` from the full-TE GTF (all TE classes, ERV part on canonical coordinates), not SQuIRE's native Build output |
 
+## Keys that no rule reads
+
+These entries exist for documentation or for external consumers and are **not**
+read by any rule, so editing them changes nothing (verified by grep in
+`workflow/`): `paths.te_gtf_locus`, `paths.te_exon_gtf` (the annotation is
+rebuilt from `te_gtf_official` by `annotation.smk`), `paths.ervmap_bed`,
+`paths.squire_clean`, `paths.squire_clean_full`, `filter.min_norm_count`,
+`normalization.*`, `normalization.tpm_decimals`, `resources.max_concurrent_*`,
+`tools.tetranscripts.te_gtf`, `tools.telescope.te_gtf`, and
+`tools.ervmap.run` (that layer is an import driven by the presence of
+`ervmap_raw/<cohort>/<sample>ERVresults.txt`).
+
 ## Resources
 
 | Parameter | Value | Basis |
