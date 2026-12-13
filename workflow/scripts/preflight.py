@@ -173,6 +173,42 @@ def main():
             "can read them (see bam_bind_dirs in common.smk)"
         )
 
+    # 6. ERVmap provenance
+    # A raw ERVmap table without its normalised counterpart makes the aggregate
+    # silently write ervmap_support = 0 (it guards with os.path.exists), and an
+    # aggregation shard older than the normalised tables keeps the stale zero.
+    # Both were observed on 2026-12-09: 891 samples had raw results, no
+    # normalised table, and shards from an earlier run reported no ERVmap layer.
+    raw_hits = norm_hits = 0
+    stale_cohorts = set()
+    shard_dir = (P.get("aggregate_shard_dir")
+                 or os.path.join(outdir, "aggregate", "shards"))
+    for r in rows:
+        cohort, sample = r["cohort"], r["sample"]
+        raw = os.path.join(outdir, "ervmap_raw", cohort, f"{sample}ERVresults.txt")
+        if not os.path.exists(raw):
+            continue
+        raw_hits += 1
+        norm = os.path.join(outdir, "ervmap", cohort, sample, f"{sample}.locus.tsv")
+        if not os.path.exists(norm):
+            continue
+        norm_hits += 1
+        shard = os.path.join(shard_dir, f"{cohort}.evid.tsv.gz")
+        if os.path.exists(shard) and os.path.getmtime(shard) < os.path.getmtime(norm):
+            stale_cohorts.add(cohort)
+    if raw_hits and norm_hits < raw_hits:
+        warnings.append(
+            f"{raw_hits - norm_hits}/{raw_hits} samples have raw ERVmap results "
+            "but no normalised table; aggregation would record ervmap_support=0 "
+            "for them (run `snakemake ervmap <targets>` or the full `all`)"
+        )
+    if stale_cohorts:
+        warnings.append(
+            f"{len(stale_cohorts)} aggregation shard(s) are older than their "
+            "ERVmap inputs and still carry the previous ERVmap column: "
+            + ", ".join(sorted(stale_cohorts)[:5])
+        )
+
     for w in warnings:
         print(f"WARN  {w}")
     for e in errors:

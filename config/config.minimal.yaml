@@ -32,11 +32,25 @@ paths:
   # other. Default: {outdir}/aggregate/shards
   #   aggregate_shard_dir: /data4/erv_shards
   #
-  # Tool binaries are looked up on PATH unless given here.
-  # Container images: a .sif path works on any host; a sandbox directory works
-  # on hosts without squashfuse (see docs/deployment.md).
-  # squire_sif: /path/to/squire.sif
-  # tetranscripts_sif: /path/to/tetranscripts.sif
+  # Tool binaries are looked up on PATH unless given here (the value is the
+  # directory holding the executable, not the executable itself).
+  #   featurecounts_bin: /path/to/conda/env/bin
+  #   fastp_bin:         /path/to/conda/env/bin
+  #   star_bin:          /path/to/conda/env/bin
+  #   samtools_bin:      /path/to/conda/env/bin
+  #   telescope_bin:     /path/to/telescope/env/bin
+  #   apptainer_bin:     /path/to/apptainer/bin
+  #
+  # Container images are required for TEtranscripts and SQuIRE: a .sif path
+  # works on any host, a sandbox directory works on hosts without squashfuse
+  # (see docs/deployment.md). Leave the matching `tools.<name>.run` false to
+  # skip a tool without a container.
+  #   tetranscripts_sif: /path/to/tetranscripts.sif
+  #   squire_sif:        /path/to/squire.sif
+  #
+  # Only needed when samples.tsv has fq1/fq2: the STAR index directory.
+  # It is derived as {refdir}/star_index when not listed here.
+  #   star_index: /path/to/star_index
 
 tools:
   tetranscripts: { run: true }

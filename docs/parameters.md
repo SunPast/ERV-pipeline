@@ -6,8 +6,20 @@
 |---|---|---|
 | `genome` | hg38 | Must match the BAM; do not mix with hg19 |
 | `annotation_release` | GENCODE_v34 | Must match the annotation used when aligning the BAM |
-| `filter.min_count` | 2 | Platform noise floor, consistent with the online database |
+| `filter.min_count` | 2 | Applies to `erv_subfamily_evidence.tsv` only (a subfamily counts as supported by a tool at >=2 counts in any sample). Per-sample counts and `standard/` keep their raw values |
 | `normalization.erv` | median_ratio_all_positive | Gene-derived per-cohort size factors; Python DESeq2-style median-of-ratios over all-positive genes, not an exact DESeq2 call |
+
+## Strandedness
+
+Every cohort here was sequenced unstranded, which is what the rules encode:
+`TEcount` runs without `--stranded` (tool default `no`) and `featureCounts`
+runs without `-s` (default `0`). Neither is a config key; a stranded (dUTP)
+library needs `--stranded reverse` in `workflow/rules/tetranscripts.smk` and
+`-s 2` in `workflow/rules/gene_counts.smk`, and then a requantification of that
+cohort — changing a command changes the Snakemake fingerprint, so those jobs
+rerun. STAR's multi-mapping caps are likewise left at their defaults (10 / 50);
+for a TE-focused run add `--outFilterMultimapNmax 100 --outAnchorMultimapNmax
+100` through `tools.star.extra` and record it.
 
 ## TEtranscripts
 
@@ -26,7 +38,7 @@ Note: locus-level and subfamily-level values **are not exactly equal** (multi-ma
 
 | Parameter | Value | Description |
 |---|---|---|
-| `--attribute` | `gene_id` | **Must be specified explicitly**; the default is `locus`, and the `locus` attribute of the unified GTF equals `gene_id`, so results are identical either way |
+| `--attribute` | `gene_id` | Not passed: the default is `locus`, and the `locus` attribute of the unified GTF equals `gene_id`, so results are identical either way (observed `assign.log`: `attribute: locus`) |
 | `--max_iter` | 200 | Consistent with the 2019 paper |
 | `--theta_prior` | 200000 | Default value, also used by the old full rerun |
 | `--ncpu` | **1** | Must be 1: >1 uses the parallel loader, which calls `fetch(region)` on the BAM and needs an index; collated BAMs cannot be indexed (`Chromosome blocks not continuous`). Parallelism comes from "concurrent samples", not multi-threading within one sample |
@@ -39,9 +51,9 @@ In samtools 1.18, `-n` means "number of temporary files", not "sort by name".
 
 | Parameter | Value | Description |
 |---|---|---|
-| `Map --read_length` | 36 | Consistent with historical runs; must be changed for other data |
+| `--read_length` | 36 | Consistent with historical runs; must be changed for other data. It only scales SQuIRE's own gene counts (`coverage*length/read_length`), not the TE counts this pipeline uses |
 | `Count --em` | auto | Consistent with historical runs |
-| `clean_folder` | `squire_clean` | Native Build output, not replaced |
+| `clean_folder` | `{outdir}/annotation/squire_clean` | Built by `annotation.smk` from the full-TE GTF (all TE classes, ERV part on canonical coordinates), not SQuIRE's native Build output |
 
 ## Resources
 

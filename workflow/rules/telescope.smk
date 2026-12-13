@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# Telescope -- full-annotation rerun (550 subfamilies / 720,871 fragments)
+# Telescope -- full-annotation rerun (550 subfamilies / 693,078 fragments)
 #
 # Why rerun:
 #   The old result had only 60 internal-region models (14,968 merged loci), the only hard gap among the four tools.

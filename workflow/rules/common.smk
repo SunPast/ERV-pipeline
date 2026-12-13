@@ -3,11 +3,14 @@
 # -----------------------------------------------------------------------------
 import os
 import math
+import shutil
 import zlib
 import pandas as pd
 
 OUTDIR = config["outdir"]
-P = dict(config["paths"])
+# `paths:` is optional: config/config.minimal.yaml ships it commented out, and
+# a config that only sets `refdir` must not fail on `dict(None)`.
+P = dict(config.get("paths") or {})
 
 # -----------------------------------------------------------------------------
 # Path resolution
@@ -24,11 +27,32 @@ _DERIVED = {
     "gene_gtf":        "gencode.v34.annotation.gtf",
     "rmsk_table":      "rmsk.txt",
     "te_gtf_official": "TEtranscripts_hg38_rmsk_TE.gtf.gz",
+    "star_index":      "star_index",
 }
 if REFDIR:
     for _key, _fname in _DERIVED.items():
         P.setdefault(_key, f"{REFDIR}/{_fname}")
 P.setdefault("annotation_dir", f"{OUTDIR}/annotation")
+
+# Binaries are given as a directory holding the executable. When a config does
+# not name one, fall back to whatever is on PATH: a minimal config should not
+# have to know where conda installed the tool.
+_BINARIES = {
+    "fastp_bin":        ("fastp",),
+    "star_bin":         ("STAR",),
+    "samtools_bin":     ("samtools",),
+    "featurecounts_bin": ("featureCounts",),
+    "telescope_bin":    ("telescope",),
+    "apptainer_bin":    ("apptainer", "singularity"),
+}
+for _key, _names in _BINARIES.items():
+    if P.get(_key):
+        continue
+    for _name in _names:
+        _exe = shutil.which(_name)
+        if _exe:
+            P[_key] = os.path.dirname(_exe)
+            break
 
 _REQUIRED = ["genome_fa", "gene_gtf", "rmsk_table", "te_gtf_official"]
 _missing = [_k for _k in _REQUIRED if not P.get(_k)]
@@ -42,6 +66,36 @@ if _missing:
 SAMPLES_FILE = config.get("samples", "config/samples.example.tsv")
 _samples = pd.read_csv(SAMPLES_FILE, sep="\t", dtype=str).fillna("")
 SAMPLES = _samples.to_dict("records")
+
+# Turn the remaining late failures (a KeyError inside a rule, or a container
+# path that does not exist) into one message naming every missing entry.
+_TOOLS = config.get("tools", {})
+_NEEDS_FQ = any(s.get("fq1") for s in SAMPLES)
+_PROBLEMS = []
+if _NEEDS_FQ and not P.get("star_index"):
+    _PROBLEMS.append("paths.star_index (required because samples.tsv has fq1)")
+if _NEEDS_FQ and not os.path.exists(f"{P.get('star_bin', '/usr/bin')}/STAR"):
+    _PROBLEMS.append("paths.star_bin (STAR not found on PATH either)")
+if _TOOLS.get("tetranscripts", {}).get("run", True) and not P.get("tetranscripts_sif"):
+    _PROBLEMS.append("paths.tetranscripts_sif (container image or sandbox dir)")
+if _TOOLS.get("squire", {}).get("run", True) and not P.get("squire_sif"):
+    _PROBLEMS.append("paths.squire_sif (container image or sandbox dir)")
+if (_TOOLS.get("squire", {}).get("run", True)
+        or _TOOLS.get("tetranscripts", {}).get("run", True)) and not P.get("apptainer_bin"):
+    _PROBLEMS.append("paths.apptainer_bin (apptainer/singularity not found on PATH either)")
+if _TOOLS.get("gene_counts", {}).get("run", True) and not P.get("featurecounts_bin"):
+    _PROBLEMS.append("paths.featurecounts_bin (featureCounts not found on PATH either)")
+for _key in ("genome_fa", "gene_gtf", "rmsk_table", "te_gtf_official",
+             "star_index", "tetranscripts_sif", "squire_sif"):
+    _val = P.get(_key)
+    if _val and not os.path.exists(_val):
+        _PROBLEMS.append(f"paths.{_key} -> {_val} (does not exist)")
+if _PROBLEMS:
+    raise ValueError(
+        "The configuration is missing or points at absent entries:\n  - "
+        + "\n  - ".join(_PROBLEMS)
+        + "\nSee config/config.minimal.yaml for the expected layout."
+    )
 
 def sdir(tool, cohort, sample):
     return f"{OUTDIR}/{tool}/{cohort}/{sample}"

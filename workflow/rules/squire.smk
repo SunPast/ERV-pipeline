@@ -6,7 +6,7 @@
 #     With ERV-only input the counts of high-copy subfamilies collapse
 #     (MSTA 622 -> 57) because the multi-mapper bookkeeping loses its anchor.
 #   * The ERV part of the annotation is identical to our canonical loci
-#     (720,871 rows, 0 coordinate differences, verified by comm).
+#     (693,078 rows, 0 coordinate differences, verified by comm).
 #   * `squire Count` runs directly on the pipeline STAR BAM. The `squire Map`
 #     step is therefore optional and disabled by default: it needs ~32 GB per
 #     sample (STAR index) and is the single largest cost in the project.

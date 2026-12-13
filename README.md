@@ -44,7 +44,10 @@ cp config/samples.example.tsv config/samples.tsv   # cohort, sample, bam per lin
 `run.sh` runs the preflight checks (references present, every BAM read to its
 BGZF EOF, temp roots writable), clears a stale lock, and then runs with
 `--keep-going --rerun-incomplete`, so an interrupted run resumes instead of
-starting over. The raw commands are still available:
+starting over. A config that is missing a reference, a tool binary or a
+container path stops before the DAG is built and names every missing entry, so
+the first run of a fresh checkout is a checklist rather than a stack trace. The
+raw commands are still available:
 
 ```bash
 snakemake -n -p                                    # dry-run: check the plan
@@ -139,7 +142,7 @@ gene counts are directly comparable:
 | fastp | `--length_required 36 --qualified_quality_phred 20 --unqualified_percent_limit 40 --n_base_limit 5`, `--detect_adapter_for_pe` for paired-end |
 | STAR | `--outSAMunmapped Within --outFilterMismatchNmax 15 --outSAMattributes All --outFilterIntronMotifs RemoveNoncanonical --outSAMstrandField intronMotif --twopassMode Basic --quantMode GeneCounts --outSAMtype BAM Unsorted` |
 | samtools | `sort` then `index` |
-| featureCounts | `-p -t exon -g gene_id` (unstranded) |
+| featureCounts | `-p -O -t exon -g gene_id` (unstranded; `-O` counts a read for every gene it overlaps) |
 
 TCASIA_pipeline requires paired-end input. Single-end is supported here as an
 extension: `--detect_adapter_for_pe` is dropped and STAR receives one read file.

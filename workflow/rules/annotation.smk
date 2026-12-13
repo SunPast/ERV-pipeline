@@ -5,7 +5,7 @@
 # It is a FULL-TE file (4,693,511 loci / 1,180 subfamilies), not ERV only.
 #
 # Two derived products:
-#   1) ERV subset (550 subfamilies, 720,871 loci) -> shared by Telescope and
+#   1) ERV subset (550 subfamilies, 693,078 primary-assembly loci) -> shared by Telescope and
 #      TEtranscripts. One rmsk fragment = one locus, no merging.
 #   2) Full-TE map (1,180 subfamilies) -> used to build the SQuIRE clean folder.
 #      SQuIRE needs the complete repeat set as its multi-mapper reference;

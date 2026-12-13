@@ -67,10 +67,13 @@ paths:
   bind_paths:      ["/data"]
   fastq_root:      /data/data2/IO_RNA           # only needed when squire Map is enabled
 
-# Writable run products stay on /data3.  The self-contained ERV-data tree is
-# reserved for immutable release inputs/references and must not be used as a
-# runtime output root.  Override at launch with --config outdir=/path/to/results.
-outdir: /data3/dingjia/erv_rerun_out/pipeline_results
+# Run products live under the ERV-data release tree, which is the canonical
+# output root for this project (ERV-data/metadata/SOURCE_PROVENANCE.json).
+# Every <tool>/<cohort> directory below it is a symlink into that release, and
+# the aggregation shards, per-sample ERVmap tables and standard CSVs are read
+# from here on a resume.  Pointing outdir elsewhere makes Snakemake consider all
+# 5,180 samples unfinished.  Override at launch with --config outdir=/path/to/results.
+outdir: /data/home/dingjia/ERV-data/pipeline_results
 
 # -----------------------------------------------------------------------------
 # Temporary files (2026-10-28)
@@ -115,12 +118,19 @@ tools:
     mem_mb: 40000
     out_filter_mismatch_nmax: 15      # TCASIA default
     limit_bam_sort_ram: 39050942993   # TCASIA default
+    # Multi-mapping caps are left at STAR's defaults (10 / 50), which is what the
+    # 5,180 legacy BAMs were aligned with. TE abundance depends on them; for a
+    # new TE-focused run put e.g. "--outFilterMultimapNmax 100
+    # --outAnchorMultimapNmax 100" into `extra` and record it in the methods.
     extra: ""
 
   tetranscripts:
     run: true
     level: [locus, subfamily]     # locus from the canonical GTF; subfamily by aggregation
     te_gtf: te_exon_gtf
+    # --stranded is not exposed: TEcount runs with its default `no`, matching
+    # every cohort here (all unstranded). A dUTP library needs `reverse` in
+    # workflow/rules/tetranscripts.smk and a requantification of that cohort.
 
   telescope:
     run: true
@@ -167,7 +177,9 @@ tools:
 # Normalisation and filtering (must match the live database)
 # -----------------------------------------------------------------------------
 filter:
-  min_count: 2                    # platform-wide noise floor
+  # Evidence-table threshold only: a subfamily counts as supported by a tool at
+  # >=2 counts in any sample. Per-sample counts and standard/ stay raw.
+  min_count: 2
   min_norm_count: 0
 
 normalization:

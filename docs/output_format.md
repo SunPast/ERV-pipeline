@@ -1,7 +1,7 @@
 # Output format
 
 All paths below are relative to `outdir` in `config/config.yaml`
-(node-local disk, e.g. `/data3/dingjia/erv_rerun_out/pipeline_results`).
+(the canonical tree is `/data/home/dingjia/ERV-data/pipeline_results`).
 
 ## 1. Unified long table
 
@@ -14,8 +14,8 @@ All paths below are relative to `outdir` in `config/config.yaml`
 | sample | text | sample ID as in the manifest (pseudonymisation happens at load time) |
 | level | text | `locus` or `subfamily` |
 | feature | text | locus_id when level=locus; subfamily name when level=subfamily |
-| region_type | text | `ltr` / `internal` |
-| count | numeric | raw count (not normalized; FPKM is never used) |
+| region_type | text | `ltr` / `internal`; **empty** for ERVmap locus rows, whose provirus id does not carry an LTR/internal suffix |
+| count | numeric | raw count (not normalized; FPKM is never used). Zero-count rows are kept |
 | milli_div | integer | RepeatMasker divergence, per mille. Filled at **locus level only** (never for ERVmap); empty at subfamily level |
 
 Notes:
@@ -81,5 +81,6 @@ removed, sample names left raw (the loader applies pseudonyms and `norm_count`).
 | `tetranscripts_subf_standard.csv` | cohort, sample, subfamily, family, count | tool_tetranscripts |
 | `tetranscripts_locus_standard.csv` | cohort, sample, locus, subfamily, family, chr, start, end, strand, count, milli_div | tool_tetranscripts_locus |
 | `telescope_locus_standard.csv` | cohort, sample, locus, subfamily, family, chr, start, end, strand, count, milli_div | tool_telescope |
+| `telescope_subf_standard.csv` | cohort, sample, subfamily, family, count | tool_telescope_subf |
 | `squire_te_standard.csv` | cohort, sample, subfamily, family, count, TE_chr, TE_start, TE_stop, milliDiv, TE_strand | tool_squire_te |
 | `squire_subf_standard.csv` | cohort, sample, subfamily, family, count | tool_squire_subf |
